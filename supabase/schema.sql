@@ -89,6 +89,9 @@ create table if not exists pages_cache (
 create table if not exists topics (
   id uuid primary key default gen_random_uuid(),
   text text not null,
+  -- Optional destination URL pasted as "title:https://…". Included in the
+  -- Facebook caption when autopilot (or Generate) uses this topic.
+  url text,
   enabled boolean not null default true,
   use_count integer not null default 0,
   last_used_at timestamptz,
@@ -143,3 +146,5 @@ alter table pages_cache add column if not exists instagram_username text;
 
 alter table posts add column if not exists instagram_post_id text;
 alter table posts add column if not exists instagram_permalink text;
+
+alter table topics add column if not exists url text;

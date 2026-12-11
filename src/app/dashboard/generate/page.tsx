@@ -25,7 +25,7 @@ type Step = "idle" | "generating" | "ready";
 export default function GeneratePage() {
   const [topic, setTopic] = useState("");
   const [suggestions, setSuggestions] = useState<string[]>([]);
-  const [ownTopics, setOwnTopics] = useState<string[]>([]);
+  const [ownTopics, setOwnTopics] = useState<{ text: string; url: string | null }[]>([]);
   const [imagePref, setImagePref] = useState<ImageSourcePref>("ai");
 
   const [step, setStep] = useState<Step>("idle");
@@ -48,8 +48,11 @@ export default function GeneratePage() {
     // Arriving from the Topics screen's "write now" link. Read directly rather
     // than through useSearchParams, which would force a Suspense boundary
     // around the whole form for one optional value.
-    const fromLink = new URLSearchParams(window.location.search).get("topic");
+    const params = new URLSearchParams(window.location.search);
+    const fromLink = params.get("topic");
     if (fromLink) setTopic(fromLink);
+    const fromUrl = params.get("link");
+    if (fromUrl) setLinkUrl(fromUrl);
 
     fetch("/api/topics")
       .then((r) => r.json())
@@ -57,7 +60,10 @@ export default function GeneratePage() {
         setOwnTopics(
           (d.topics ?? [])
             .filter((t: { enabled: boolean }) => t.enabled)
-            .map((t: { text: string }) => t.text)
+            .map((t: { text: string; url?: string | null }) => ({
+              text: t.text,
+              url: t.url ?? null,
+            }))
         )
       )
       .catch(() => {});
@@ -230,11 +236,14 @@ export default function GeneratePage() {
             <span className="mt-1 text-xs font-medium text-muted-foreground">Your topics:</span>
             {ownTopics.slice(0, 10).map((t) => (
               <button
-                key={t}
-                onClick={() => setTopic(t)}
+                key={t.text}
+                onClick={() => {
+                  setTopic(t.text);
+                  if (t.url) setLinkUrl(t.url);
+                }}
                 className="cursor-pointer rounded-full border border-primary/30 bg-primary/5 px-3 py-1 text-xs text-primary transition hover:border-primary"
               >
-                {t}
+                {t.text}
               </button>
             ))}
             <Link

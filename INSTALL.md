@@ -421,7 +421,9 @@ never shows one back to you, and no redeploy is needed.
 **First, tell it what to write about.** Open **Topics** in the sidebar and paste
 the subjects your Page covers — one per line. A keyword ("Instagram Reels") or a
 full idea ("Why consistency beats going viral") both work, and you can paste a
-whole list at once; duplicates are skipped.
+whole list at once; duplicates are skipped. To include a link in the post, use
+`title:https://your-site.com/page` on that line — autopilot and Generate both
+put the URL in the caption.
 
 Autopilot takes one topic per post, choosing the one used longest ago, so it
 covers the whole list before repeating anything. The badge **Next up** shows which

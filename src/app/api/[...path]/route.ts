@@ -330,10 +330,10 @@ const CreatePostBody = z.object({
 
 const DefaultPageBody = z.object({ pageId: z.string().min(1) });
 
-// A pasted list is split client-side into lines; 500 is far more than anyone
-// types, and bounds a single request.
+// A pasted list is split client-side into lines; each line may be
+// `title:https://…`, so the per-line cap covers a title plus a long URL.
 const AddTopicsBody = z.object({
-  texts: z.array(z.string().max(MAX_TOPIC_LENGTH * 2)).min(1).max(500),
+  texts: z.array(z.string().max(MAX_TOPIC_LENGTH + 2100)).min(1).max(500),
 });
 
 const CredentialsBody = z.object({

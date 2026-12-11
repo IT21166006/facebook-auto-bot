@@ -102,7 +102,8 @@ export async function maybeRunAutopilot(): Promise<AutopilotResult> {
     hashtags: content.hashtags,
     image_url: image.url,
     image_source: image.source,
-    link_url: null,
+    // From a pasted `title:https://…` line on the Topics screen.
+    link_url: chosen.topic?.url ?? null,
     page_id: settings.default_page_id,
     page_name: settings.default_page_name,
     scheduled_at: null,

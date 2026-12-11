@@ -11,6 +11,8 @@ export type TopicSource = "mine" | "trending" | "mixed";
 export interface Topic {
   id: string;
   text: string;
+  /** Optional link pasted as `title:https://…` — goes into the post caption. */
+  url?: string | null;
   enabled: boolean;
   use_count: number;
   last_used_at: string | null;

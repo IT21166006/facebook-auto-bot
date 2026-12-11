@@ -11,6 +11,8 @@ import {
   PencilSimpleLine,
   WarningCircle,
   CheckCircle,
+  LinkSimple,
+  ArrowSquareOut,
 } from "@phosphor-icons/react/dist/ssr";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -44,9 +46,9 @@ const SOURCES: {
 ];
 
 const PLACEHOLDER = `Instagram Reels ideas for small businesses
-How to plan a month of social media posts
-Mistakes brands make on Facebook ads
-Why consistency beats virality`;
+Summer sale:https://example.com/sale
+How to plan a month of social media posts:https://example.com/guide
+Mistakes brands make on Facebook ads`;
 
 function relativeTime(iso: string): string {
   const seconds = (new Date(iso).getTime() - Date.now()) / 1000;
@@ -292,8 +294,9 @@ export default function TopicsPage() {
           Add topics
         </label>
         <p className="mt-0.5 text-sm text-muted-foreground">
-          One per line — a keyword or a full idea both work. Paste a whole list at once;
-          anything already on your list is skipped.
+          One per line — a keyword or a full idea both work. To attach a link, use{" "}
+          <code className="rounded bg-surface-2 px-1 text-xs">title:https://your-link.com</code>.
+          Paste a whole list at once; anything already on your list is skipped.
         </p>
         <textarea
           id="new-topics"
@@ -379,12 +382,28 @@ export default function TopicsPage() {
                       >
                         {topic.text}
                       </p>
+                      {topic.url && (
+                        <span className="inline-flex items-center gap-1 rounded-full bg-surface-2 px-2 py-0.5 text-[11px] font-medium text-muted-foreground">
+                          <LinkSimple size={12} /> Link
+                        </span>
+                      )}
                       {isNext && (
                         <span className="rounded-full bg-primary/10 px-2 py-0.5 text-[11px] font-semibold text-primary">
                           Next up
                         </span>
                       )}
                     </div>
+                    {topic.url ? (
+                      <a
+                        href={topic.url}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="mt-0.5 inline-flex max-w-full items-center gap-1 truncate text-xs text-primary hover:underline"
+                      >
+                        <ArrowSquareOut size={12} className="shrink-0" />
+                        <span className="truncate">{topic.url}</span>
+                      </a>
+                    ) : null}
                     <p className="mt-0.5 text-xs text-muted-foreground">
                       {topic.use_count > 0 && topic.last_used_at
                         ? `Used ${topic.use_count}× · last ${relativeTime(topic.last_used_at)}`
@@ -410,7 +429,9 @@ export default function TopicsPage() {
                   ) : (
                     <div className="flex shrink-0 items-center gap-1">
                       <Link
-                        href={`/dashboard/generate?topic=${encodeURIComponent(topic.text)}`}
+                        href={`/dashboard/generate?topic=${encodeURIComponent(topic.text)}${
+                          topic.url ? `&link=${encodeURIComponent(topic.url)}` : ""
+                        }`}
                         aria-label={`Write a post about “${topic.text}” now`}
                         title="Write a post about this now"
                         className="flex h-9 w-9 items-center justify-center rounded-lg text-muted-foreground transition hover:bg-surface-2 hover:text-primary"
