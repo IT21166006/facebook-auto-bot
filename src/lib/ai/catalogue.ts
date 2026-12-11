@@ -56,7 +56,8 @@ export const PROVIDERS: ProviderSpec[] = [
     keyUrl: "https://aistudio.google.com/apikey",
     defaultModel: "gemini-2.0-flash",
     defaultPriority: 20,
-    blurb: "Free tier from Google AI Studio. A good second opinion when Groq is busy.",
+    blurb:
+      "Free tier from Google AI Studio. Use a Flash text model (not TTS/Pro-TTS). A good backup when Groq is busy.",
     envVar: "GEMINI_API_KEY",
   },
   {

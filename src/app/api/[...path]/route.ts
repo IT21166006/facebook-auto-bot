@@ -49,7 +49,7 @@ import {
   resolveProviders,
   saveProvider,
 } from "@/lib/db/providers";
-import { testProvider } from "@/lib/ai/providers";
+import { resolveGeminiModel, testProvider } from "@/lib/ai/providers";
 import type { ProviderId } from "@/lib/ai/catalogue";
 import { OAUTH_STATE_COOKIE } from "@/lib/facebook/oauth-state";
 import { publishPostNow } from "@/lib/publish";
@@ -433,12 +433,31 @@ export async function POST(req: Request, ctx: Ctx) {
       if (!provider) return json({ error: "Unknown provider." }, 404);
 
       const result = await testProvider(provider);
+
+      // If Gemini was saved as a TTS/image model, rewrite it to a text model
+      // so the next Generate call does not hit a free-tier limit of 0.
+      let correctedModel: string | undefined;
+      if (provider.spec.id === "gemini" && result.ok) {
+        const safe = resolveGeminiModel(
+          provider.model,
+          provider.spec.defaultModel ?? "gemini-2.0-flash"
+        );
+        if (provider.model && provider.model !== safe) {
+          correctedModel = safe;
+          try {
+            await saveProvider(provider.spec.id, { model: safe });
+          } catch (err) {
+            if (!(err instanceof ProvidersTableMissingError)) throw err;
+          }
+        }
+      }
+
       try {
         await recordTest(provider.spec.id, result.ok ? "ok" : "failed", result.ok ? null : result.detail);
       } catch (err) {
         if (!(err instanceof ProvidersTableMissingError)) throw err;
       }
-      return json(result);
+      return json(correctedModel ? { ...result, correctedModel } : result);
     }
 
     // posts/<id>/post-now

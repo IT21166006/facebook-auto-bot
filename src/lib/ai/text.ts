@@ -27,28 +27,48 @@ Rules:
 - Output ONLY the JSON object. No markdown fences, no commentary.`;
 
 function extractJson(text: string): unknown {
-  const start = text.indexOf("{");
-  const end = text.lastIndexOf("}");
+  const cleaned = text
+    .replace(/```(?:json)?\s*/gi, "")
+    .replace(/```/g, "")
+    .replace(/<think>[\s\S]*?<\/think>/gi, "")
+    .trim();
+  const start = cleaned.indexOf("{");
+  const end = cleaned.lastIndexOf("}");
   if (start === -1 || end === -1 || end <= start) throw new Error("No JSON object in response");
-  return JSON.parse(text.slice(start, end + 1));
+  return JSON.parse(cleaned.slice(start, end + 1));
+}
+
+function asStringList(value: unknown): string[] | null {
+  if (!Array.isArray(value)) return null;
+  const items = value.map((h) => String(h ?? "").trim()).filter(Boolean);
+  return items.length ? items : null;
 }
 
 function parseContent(raw: string): GeneratedContent {
   const parsed = extractJson(raw);
   if (!parsed || typeof parsed !== "object") throw new Error("Malformed generation payload");
   const o = parsed as Record<string, unknown>;
-  if (
-    typeof o.title !== "string" ||
-    typeof o.description !== "string" ||
-    !Array.isArray(o.hashtags) ||
-    !o.hashtags.every((h) => typeof h === "string")
-  ) {
+
+  const title = typeof o.title === "string" ? o.title.trim() : "";
+  const description =
+    typeof o.description === "string"
+      ? o.description.trim()
+      : typeof o.body === "string"
+        ? o.body.trim()
+        : typeof o.caption === "string"
+          ? o.caption.trim()
+          : "";
+  const hashtags =
+    asStringList(o.hashtags) ?? asStringList(o.tags) ?? asStringList(o.hashtag) ?? [];
+
+  if (!title || !description) {
     throw new Error("Malformed generation payload");
   }
+
   return {
-    title: o.title.trim(),
-    description: o.description.trim(),
-    hashtags: (o.hashtags as string[]).map((h) => h.replace(/^#/, "").trim()).filter(Boolean),
+    title,
+    description,
+    hashtags: hashtags.map((h) => h.replace(/^#/, "").trim()).filter(Boolean).slice(0, 8),
   };
 }
 

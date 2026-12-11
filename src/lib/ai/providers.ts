@@ -31,6 +31,26 @@ async function asJson(res: Response, label: string) {
   return body as Record<string, unknown>;
 }
 
+function isGroqReasoningModel(model: string) {
+  return /gpt-oss|qwen\/qwen3/i.test(model);
+}
+
+function messageText(content: unknown): string {
+  if (typeof content === "string") return content;
+  if (Array.isArray(content)) {
+    return content
+      .map((part) => {
+        if (typeof part === "string") return part;
+        if (part && typeof part === "object" && "text" in part) {
+          return String((part as { text?: unknown }).text ?? "");
+        }
+        return "";
+      })
+      .join("");
+  }
+  return "";
+}
+
 /** OpenAI-compatible chat completions: Groq, OpenAI, and Pollinations. */
 async function chatCompletion(
   url: string,
@@ -38,32 +58,62 @@ async function chatCompletion(
   model: string,
   apiKey: string | null,
   system: string,
-  user: string
+  user: string,
+  options?: { json?: boolean; groqReasoning?: boolean }
 ): Promise<string> {
+  const payload: Record<string, unknown> = {
+    model,
+    temperature: 0.9,
+    messages: [
+      { role: "system", content: system },
+      { role: "user", content: user },
+    ],
+  };
+
+  if (options?.json) {
+    payload.response_format = { type: "json_object" };
+  }
+
+  // gpt-oss / Qwen3 on Groq spend completion tokens on hidden reasoning first.
+  // Without a high max and low effort they often return empty or truncated JSON.
+  if (options?.groqReasoning && isGroqReasoningModel(model)) {
+    payload.max_completion_tokens = 4096;
+    payload.reasoning_effort = "low";
+    payload.include_reasoning = false;
+  } else {
+    payload.max_tokens = 1024;
+  }
+
   const res = await fetch(url, {
     method: "POST",
     headers: {
       "Content-Type": "application/json",
       ...(apiKey ? { Authorization: `Bearer ${apiKey}` } : {}),
     },
-    body: JSON.stringify({
-      model,
-      temperature: 0.9,
-      messages: [
-        { role: "system", content: system },
-        { role: "user", content: user },
-      ],
-    }),
+    body: JSON.stringify(payload),
     signal: AbortSignal.timeout(TIMEOUT_MS),
   });
 
   const body = await asJson(res, label);
-  const content = (body as { choices?: { message?: { content?: unknown } }[] }).choices?.[0]
-    ?.message?.content;
-  if (typeof content !== "string" || !content.trim()) {
-    throw new ProviderError(`${label} returned an empty completion`);
+  const choice = (body as { choices?: { finish_reason?: string; message?: { content?: unknown } }[] })
+    .choices?.[0];
+  const content = messageText(choice?.message?.content);
+  if (!content.trim()) {
+    const reason = choice?.finish_reason ? ` (finish_reason=${choice.finish_reason})` : "";
+    throw new ProviderError(`${label} returned an empty completion${reason}`);
   }
   return content;
+}
+
+/** Text-generation Gemini models only — TTS / image / embedding ids break generateContent. */
+export function isGeminiTextModel(model: string) {
+  if (!model.startsWith("gemini")) return false;
+  return !/(tts|embedding|image|aqa|robotics|computer-use|audio|native-audio)/i.test(model);
+}
+
+export function resolveGeminiModel(model: string | null | undefined, fallback: string) {
+  const trimmed = model?.trim() || "";
+  return trimmed && isGeminiTextModel(trimmed) ? trimmed : fallback;
 }
 
 async function gemini(
@@ -87,10 +137,13 @@ async function gemini(
   );
 
   const body = await asJson(res, "Gemini");
-  const content = (
+  const parts = (
     body as { candidates?: { content?: { parts?: { text?: unknown }[] } }[] }
-  ).candidates?.[0]?.content?.parts?.[0]?.text;
-  if (typeof content !== "string" || !content.trim()) {
+  ).candidates?.[0]?.content?.parts;
+  const content = (parts ?? [])
+    .map((p) => (typeof p.text === "string" ? p.text : ""))
+    .join("");
+  if (!content.trim()) {
     throw new ProviderError("Gemini returned an empty completion");
   }
   return content;
@@ -151,7 +204,8 @@ export async function generateWith(
         model,
         key,
         system,
-        user
+        user,
+        { json: true, groqReasoning: true }
       );
     case "openai":
       return chatCompletion(
@@ -160,7 +214,8 @@ export async function generateWith(
         model,
         key,
         system,
-        user
+        user,
+        { json: true }
       );
     case "pollinations":
       return chatCompletion(
@@ -172,7 +227,12 @@ export async function generateWith(
         user
       );
     case "gemini":
-      return gemini(model, key!, system, user);
+      return gemini(
+        resolveGeminiModel(model, provider.spec.defaultModel ?? "gemini-2.0-flash"),
+        key!,
+        system,
+        user
+      );
     case "anthropic":
       return anthropic(model, key!, system, user);
     default:
@@ -213,6 +273,9 @@ export async function testProvider(provider: ResolvedProvider): Promise<TestResu
           spec.label
         );
         const ids = ((body.data ?? []) as { id: string }[]).map((m) => m.id);
+        const chatIds = ids
+          .filter((id) => /gpt-oss|llama|qwen|gemma|kimi|mixtral|gpt-|o\d/i.test(id))
+          .filter((id) => !/(whisper|tts|guard|safeguard|prompt-guard|orpheus)/i.test(id));
         const has = model ? ids.includes(model) : false;
         return {
           ok: true,
@@ -221,7 +284,7 @@ export async function testProvider(provider: ResolvedProvider): Promise<TestResu
               ? `Key works. "${model}" is available.`
               : `Key works, but "${model}" is not in this key's model list — pick one below.`
             : "Key works.",
-          models: ids.filter((id) => /gpt|llama|qwen|gemma|kimi|mixtral|o\d/i.test(id)).slice(0, 12),
+          models: chatIds.slice(0, 12),
         };
       }
 
@@ -236,10 +299,20 @@ export async function testProvider(provider: ResolvedProvider): Promise<TestResu
         const ids = ((body.models ?? []) as { name: string }[]).map((m) =>
           m.name.replace(/^models\//, "")
         );
+        const textIds = ids.filter(isGeminiTextModel).sort((a, b) => {
+          // Prefer Flash models — free-tier friendly for captions.
+          const score = (id: string) =>
+            (/flash/i.test(id) ? 0 : 1) + (/pro/i.test(id) ? 1 : 0) + id.length / 1000;
+          return score(a) - score(b);
+        });
+        const active = resolveGeminiModel(model, provider.spec.defaultModel ?? "gemini-2.0-flash");
+        const remapped = model && model !== active;
         return {
           ok: true,
-          detail: "Key works.",
-          models: ids.filter((id) => id.startsWith("gemini")).slice(0, 12),
+          detail: remapped
+            ? `Key works. "${model}" is not a text model — use "${active}" (or pick one below).`
+            : "Key works.",
+          models: textIds.slice(0, 12),
         };
       }
 
