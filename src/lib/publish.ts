@@ -105,7 +105,7 @@ function explain(err: unknown, target: "facebook" | "instagram"): string {
 
   return (
     `rejected for missing permissions. The connected token needs ${needed}. ` +
-    "Add it to your Meta app — and to the Login for Business configuration if you " +
-    "use one — then disconnect and connect again so a new token is issued."
+    "Add them to a Facebook Login for Business configuration (Settings → Login " +
+    "configuration ID), then disconnect and connect again so a new token is issued."
   );
 }

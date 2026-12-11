@@ -10,16 +10,17 @@ export const GRAPH_BASE = `https://graph.facebook.com/${GRAPH_VERSION}`;
  * Review is only required for Advanced Access, i.e. acting on behalf of people
  * who have no role on the app. For a single-user tool posting to its owner's
  * own Page, no review is involved.
+ *
+ * Instagram permissions are intentionally NOT listed here. Newer Meta apps
+ * reject `instagram_basic` / `instagram_content_publish` when they are passed
+ * as `scope=` in the OAuth URL ("Invalid Scopes"). Those permissions must come
+ * from a Facebook Login for Business configuration (`config_id`) instead —
+ * see `INSTAGRAM_PERMISSIONS` in client.ts and the Settings / INSTALL docs.
  */
 export const FACEBOOK_SCOPES = [
   "pages_show_list",
   "pages_manage_posts",
   "pages_read_engagement",
-  // Instagram publishing rides on the Page token. Requesting these costs
-  // nothing for an account with no Instagram linked, and avoids a second
-  // reconnect later for one that has.
-  "instagram_basic",
-  "instagram_content_publish",
 ];
 
 /**
@@ -28,6 +29,11 @@ export const FACEBOOK_SCOPES = [
  * from a saved login configuration rather than the URL. Apps using classic
  * Facebook Login still take scopes. Both are supported, chosen by whether a
  * configuration id has been provided.
+ *
+ * For Instagram publishing on modern Meta apps, `configId` is required — the
+ * configuration must include `instagram_basic` and `instagram_content_publish`
+ * (plus the Page permissions above). Passing those Instagram names as `scope`
+ * triggers Meta's "Invalid Scopes" developer error.
  */
 export function buildAuthorizeUrl(creds: FacebookCredentials, state: string) {
   const params = new URLSearchParams({

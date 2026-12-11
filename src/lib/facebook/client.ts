@@ -105,7 +105,12 @@ export const REQUIRED_PERMISSIONS = [
   "pages_read_engagement",
 ];
 
-/** Needed only to publish to Instagram. */
+/**
+ * Needed only to publish to Instagram (Page-linked professional account).
+ * On newer Meta apps these must be granted via a Login for Business
+ * configuration (`config_id`), not via the OAuth `scope` query param —
+ * Meta rejects them there with "Invalid Scopes".
+ */
 export const INSTAGRAM_PERMISSIONS = ["instagram_basic", "instagram_content_publish"];
 
 /**

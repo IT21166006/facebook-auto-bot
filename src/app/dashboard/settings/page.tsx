@@ -402,12 +402,14 @@ function SettingsForm() {
 
             {instagram?.needsReconnect && (
               <div className="mt-3 rounded-lg border border-warning/40 bg-warning/10 p-3 text-xs text-foreground">
-                <p className="font-semibold">Your Facebook connection predates Instagram support.</p>
+                <p className="font-semibold">Instagram permissions are missing on this connection.</p>
                 <p className="mt-1 text-muted-foreground">
-                  It was granted before this app asked for{" "}
-                  <code className="rounded bg-surface-2 px-1">{instagram.missingPermissions.join(", ")}</code>,
-                  so Instagram posts would be rejected. Reconnect to grant them — your Page, posts
-                  and settings are untouched.
+                  Needs{" "}
+                  <code className="rounded bg-surface-2 px-1">{instagram.missingPermissions.join(", ")}</code>.
+                  On newer Meta apps those must come from a{" "}
+                  <strong>Login configuration ID</strong> (above) that includes them — not from
+                  the OAuth scope list. Save that ID, then reconnect. Your Page, posts and
+                  settings are untouched.
                 </p>
                 {/* A plain anchor: this route answers with a redirect to Facebook. */}
                 {/* eslint-disable-next-line @next/next/no-html-link-for-pages */}
@@ -552,10 +554,14 @@ function SettingsForm() {
                 className="mt-1 w-full rounded-xl border border-border bg-background px-3.5 py-2.5 text-sm outline-none focus:border-primary focus:ring-2 focus:ring-primary/30"
               />
               <p className="mt-1 text-xs text-muted-foreground">
-                Apps created with the &quot;Manage everything on your Page&quot; use case use
-                Facebook Login for Business, where this replaces the permission list.
-                Find it under <strong>Facebook Login for Business → Configurations</strong>.
-                Leave blank for classic Facebook Login.
+                Required for Instagram on newer Meta apps, and whenever Connect shows{" "}
+                <strong>Invalid Scopes: instagram_basic, instagram_content_publish</strong>.
+                Create a configuration under{" "}
+                <strong>Facebook Login for Business → Configurations</strong> that includes
+                the Page permissions plus <code className="rounded bg-surface-2 px-1">instagram_basic</code>{" "}
+                and <code className="rounded bg-surface-2 px-1">instagram_content_publish</code>,
+                paste its ID here, save, then Connect again. Facebook-only posting can leave
+                this blank.
               </p>
             </div>
 

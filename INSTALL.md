@@ -302,17 +302,20 @@ it. Step 7 covers going public when you are ready.
 
    - **App ID** — from step 3.5
    - **App Secret** — from step 3.5
-   - **Login configuration ID** — **leave this empty**
+   - **Login configuration ID** — see below
 
    Click **Save credentials**.
 
-   > **Why empty?** Apps on this use case get *Facebook Login for Business*, where
-   > a saved "login configuration" replaces the permission list. In practice those
-   > configurations often cannot be given `pages_manage_posts` at all — the option
-   > is simply not offered — and you connect successfully with permissions
-   > missing. Leaving this blank makes the app request the three permissions
-   > directly, which works. Fill it in only if you have a configuration you know
-   > includes all three.
+   > **Login configuration ID**
+   >
+   > - **Facebook Page only:** you can leave this blank. The app requests
+   >   `pages_show_list`, `pages_manage_posts` and `pages_read_engagement` directly.
+   > - **Instagram as well (or you see "Invalid Scopes: instagram_basic…"):** you
+   >   **must** create a Facebook Login for Business configuration and paste its ID
+   >   here (also set `FACEBOOK_CONFIG_ID` in Vercel if you prefer env vars). Newer
+   >   Meta apps reject Instagram permissions when they are sent as URL scopes —
+   >   they only accept them from a saved configuration. See the troubleshooting
+   >   entry *"Invalid Scopes: instagram_basic…"* for the exact Meta dashboard steps.
 
 3. Check that the **App Domain** and **Redirect URI** shown on that card match what
    you entered in steps 3.6 and 3.7. They are generated from the address you are
@@ -351,11 +354,11 @@ an Instagram **professional** account linked to this Facebook Page:
    app switches to that Page as well — Instagram publishes with the token of
    the Page it is attached to, so the two go together.
 
-> **Connected before Instagram support shipped?** Then your login never granted
-> `instagram_basic` and `instagram_content_publish`, and posts would be rejected
-> even with an account linked. The Instagram connection card detects exactly
-> this and shows a **Reconnect with Instagram access** button. Reconnecting
-> leaves your Page, posts and settings untouched.
+> **Missing Instagram permissions?** The Instagram connection card detects that
+> and shows **Reconnect with Instagram access**. On newer Meta apps you must
+> first paste a Login configuration ID that includes `instagram_basic` and
+> `instagram_content_publish` (see troubleshooting), then reconnect. Your Page,
+> posts and settings are untouched.
 
 From then on every post — manual or autopilot — goes to whichever destinations
 are ticked, with the same image and caption, and the Generate, Queue and History
@@ -620,9 +623,41 @@ a trailing slash or `http` instead of `https` is enough to break it. If the erro
 mentions an invalid or missing configuration, your app uses Facebook Login for
 Business and the **Login configuration ID** is wrong or blank.
 
-**"Invalid Scopes" or the prompt asks for nothing useful**
+**"Invalid Scopes: instagram_basic, instagram_content_publish"**
+This is the Instagram fix for newer Meta apps. Those permission names are still
+valid, but Meta no longer accepts them in the OAuth `scope=` URL — they must come
+from a **Facebook Login for Business** configuration (`config_id`).
+
+Do this once in the Meta developer dashboard:
+
+1. Open your app → **Facebook Login for Business → Configurations**  
+   (or **Use cases → Manage messaging & content on Instagram → Customize → API
+   setup with Unified login** if that tab is available).
+2. Click **Create configuration** (or **Create new configuration**).
+3. Choose **User access token** if offered (this app lists Pages via `/me/accounts`).
+   If User configs show no Instagram permissions, create a configuration that
+   offers `instagram_basic` and `instagram_content_publish` — System-user configs
+   often list them when User ones do not.
+4. Add these permissions to the configuration (Edit permissions if needed):
+   - `pages_show_list`
+   - `pages_manage_posts`
+   - `pages_read_engagement`
+   - `instagram_basic`
+   - `instagram_content_publish`
+5. Save, then copy the **Configuration ID**.
+6. In this app’s **Settings → Meta app**, paste that ID into **Login configuration
+   ID**, click **Save credentials**, then **Disconnect** (if already connected)
+   and **Connect** again.
+7. Or set the same value as `FACEBOOK_CONFIG_ID` in Vercel → Environment Variables
+   and redeploy.
+
+Also confirm Instagram is available on the app: add the Instagram / “Manage
+messaging & content on Instagram” use case if your dashboard offers it, and that
+an Instagram **professional** account is linked to your Facebook Page.
+
+**"Invalid Scopes" (other permissions) or the prompt asks for nothing useful**
 Your app uses Facebook Login for Business, which ignores the permission list and
-reads a saved configuration instead. Create one (step 3.6) and paste its ID into
+reads a saved configuration instead. Create one as above and paste its ID into
 Settings.
 
 **The Pages screen is empty after connecting**
